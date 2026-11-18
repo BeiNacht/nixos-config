@@ -144,6 +144,11 @@ in {
     };
   };
 
+  # Owned by alex so `pnpm rollout` in the szczepan.ski repo can rsync without sudo.
+  systemd.tmpfiles.rules = [
+    "d /var/www/alexander.szczepan.ski 0755 alex users -"
+  ];
+
   programs = {
     mtr.enable = true;
     fuse.userAllowOther = true;
