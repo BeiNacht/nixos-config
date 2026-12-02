@@ -4,7 +4,7 @@
   ...
 }: {
   environment.systemPackages = with pkgs; [
-    insomnia # rest tool
+    # insomnia # rest tool # temp deactivated
     meld # diff tool
     dbeaver-bin # db viewer
 

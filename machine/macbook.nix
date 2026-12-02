@@ -149,7 +149,7 @@
       "vorta"
     ];
     onActivation = {
-      cleanup = "zap";
+      # cleanup = "zap";
       # cleanup = "check";
       autoUpdate = true;
       upgrade = true;
