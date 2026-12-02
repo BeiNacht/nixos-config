@@ -40,6 +40,9 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Nous Research Hermes Agent (ships its own NixOS module)
+    hermes-agent.url = "github:NousResearch/hermes-agent";
+
     # Chaotic Nyx repository for CachyOS goodies
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
 

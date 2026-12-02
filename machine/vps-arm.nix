@@ -24,6 +24,7 @@ in {
     ../configs/services/audiobookshelf.nix
     ../configs/services/gitea.nix
     ../configs/services/goaccess.nix
+    ../configs/services/hermes-agent.nix
     ../configs/services/immich.nix
     ../configs/services/kokoro.nix
     ../configs/services/nextcloud.nix
