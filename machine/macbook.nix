@@ -31,6 +31,11 @@
         ShowStatusBar = true;
       };
       screencapture.location = "~/Pictures/screenshots";
+      # iTerm2 reads/writes its settings from the plist checked into this repo
+      CustomUserPreferences."com.googlecode.iterm2" = {
+        PrefsCustomFolder = "/Users/alex/nixos-config/home/iterm2";
+        LoadPrefsFromCustomFolder = true;
+      };
       #   screensaver.askForPasswordDelay = 10;
 
       # AutoFillCreditCardData = false;  # Enable AutoFill for credit cards
