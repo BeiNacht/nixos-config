@@ -183,6 +183,12 @@
   # the old one down. Keep KWin compositing so the framebuffer never changes.
   environment.sessionVariables.KWIN_DRM_NO_DIRECT_SCANOUT = "1";
 
+  # The UHD 630's iHD HEVC encoder passes Sunshine's startup probe (CQP) but
+  # fails the first real frame with the VBR rate control Sunshine uses for a
+  # stream ("Failed to end picture encode issue: 24"), and Sunshine aborts.
+  # Don't advertise HEVC so Moonlight negotiates H.264, which works.
+  services.sunshine.settings.hevc_mode = 1;
+
   powerManagement = {
     enable = true;
     powertop.enable = true;
