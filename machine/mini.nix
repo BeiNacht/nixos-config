@@ -95,6 +95,10 @@ in {
       };
     };
     kernelPackages = pkgs.linuxPackages_latest;
+    # JMicron JMS567 4-bay backup enclosure: with USB3 LPM (U1/U2) enabled it
+    # resets every ~45s behind the onboard ASMedia hub until the port wedges.
+    # "k" = USB_QUIRK_NO_LPM.
+    kernelParams = ["usbcore.quirks=152d:0567:k"];
     # extraModulePackages = with pkgs.linuxPackages_latest; [rtl88x2bu];
   };
 
