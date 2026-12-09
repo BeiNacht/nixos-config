@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# steam-prefix-check — findet Pfade in Steam/Proton-Prefixes (compatdata), die sich
+# nur in Groß-/Kleinschreibung unterscheiden (z.B. "DriverStore" vs. "driverstore").
+# Solche Doppelungen lassen "Installationsordner verschieben" mit
+# "Inhaltsdatei gesperrt" abbrechen.
+#
+# Nutzung: steam-prefix-check [APPID ...]
+#   ohne Argumente werden alle Prefixes in allen Steam-Bibliotheken geprüft.
+# Das Script ändert nichts, es zeigt nur an.
+
+set -uo pipefail
+
+STEAM_ROOT=""
+for d in "$HOME/.local/share/Steam" "$HOME/.steam/steam" \
+         "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+  [[ -f "$d/steamapps/libraryfolders.vdf" ]] && { STEAM_ROOT="$d"; break; }
+done
+[[ -n "$STEAM_ROOT" ]] || { echo "Keine Steam-Installation gefunden." >&2; exit 2; }
+
+if [[ -t 1 ]]; then B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; D=$'\e[2m'; N=$'\e[0m'
+else B=; R=; G=; Y=; D=; N=; fi
+
+declare -A WANT=()
+for a in "$@"; do WANT[$a]=1; done
+
+mapfile -t LIBS < <(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"/\1/p' \
+  "$STEAM_ROOT/steamapps/libraryfolders.vdf" | sed 's/\\\\/\\/g' | awk '!seen[$0]++')
+
+game_name() { # $1=lib $2=appid
+  local m="$1/steamapps/appmanifest_$2.acf"
+  [[ -f "$m" ]] && sed -n 's/^[[:space:]]*"name"[[:space:]]*"\(.*\)"/\1/p' "$m" | head -1
+}
+
+# Gibt pro Kollision die oberste betroffene Ebene aus, NUL-getrennt:
+# "<anzahl>\0<pfad1>\0<pfad2>\0..." (Unterpfade bereits kollidierender Ordner werden weggelassen)
+find_collisions() { # $1=prefix-ordner
+  find "$1" -mindepth 1 -print0 2>/dev/null | gawk -v RS='\0' -v ORS='\0' '
+    { k = tolower($0); n[k]++; p[k] = p[k] RS $0 }
+    END {
+      for (k in n) if (n[k] > 1) dup[k] = 1
+      for (k in dup) {
+        skip = 0; a = k
+        while ((i = match(a, /\/[^\/]*$/)) > 1) { a = substr(a, 1, i - 1); if (a in dup) { skip = 1; break } }
+        if (!skip) print n[k] p[k]
+      }
+    }'
+}
+
+total=0; prefixes=0
+for lib in "${LIBS[@]}"; do
+  cd_dir="$lib/steamapps/compatdata"
+  if [[ ! -d "$lib/steamapps" ]]; then
+    echo "${D}Übersprungen (nicht vorhanden/eingehängt): $lib${N}"; continue
+  fi
+  [[ -d "$cd_dir" ]] || continue
+  for pfx in "$cd_dir"/*/; do
+    pfx="${pfx%/}"; appid="${pfx##*/}"
+    [[ ${#WANT[@]} -eq 0 || -n "${WANT[$appid]:-}" ]] || continue
+    ((prefixes++))
+    header_done=0
+    while IFS= read -r -d '' count; do
+      paths=()
+      for ((i = 0; i < count; i++)); do IFS= read -r -d '' x; paths+=("$x"); done
+      if ((header_done == 0)); then
+        name="$(game_name "$lib" "$appid")"
+        echo; echo "${B}${appid}${N} ${name:-(unbekannt)}  ${D}$pfx${N}"
+        header_done=1
+      fi
+      ((total++))
+      # Identisch? Dateien per cmp, Ordner per diff -r
+      same=1
+      for ((i = 1; i < ${#paths[@]}; i++)); do
+        if [[ -d "${paths[0]}" && -d "${paths[i]}" ]]; then
+          diff -rq --no-dereference "${paths[0]}" "${paths[i]}" >/dev/null 2>&1 || same=0
+        else
+          cmp -s "${paths[0]}" "${paths[i]}" || same=0
+        fi
+      done
+      if ((same)); then status="${G}identisch${N}"; else status="${Y}unterschiedlich${N}"; fi
+      echo "  ${R}Kollision${N} (${status}):"
+      for x in "${paths[@]}"; do
+        if [[ -d "$x" && ! -L "$x" ]]; then
+          info="Ordner, $(find "$x" -type f 2>/dev/null | wc -l) Dateien, geändert $(date -r "$x" +%F)"
+        elif [[ -L "$x" ]]; then
+          info="Symlink -> $(readlink "$x")"
+        else
+          info="Datei, $(stat -c %s "$x") Bytes, geändert $(date -r "$x" +%F)"
+        fi
+        echo "    ${x#"$pfx"/}  ${D}($info)${N}"
+      done
+    done < <(find_collisions "$pfx")
+  done
+done
+
+echo
+if ((total == 0)); then
+  echo "${G}Keine Groß-/Kleinschreibungs-Kollisionen in $prefixes Prefix(es) gefunden.${N}"
+else
+  echo "${B}$total Kollision(en)${N} in $prefixes geprüften Prefix(es)."
+  echo "Lösung: pro Kollision nur eine Variante behalten (bei 'unterschiedlich' vorher Inhalte zusammenführen),"
+  echo "die andere löschen, dann erneut verschieben. Spiel dabei geschlossen halten."
+fi
+exit $((total > 0))

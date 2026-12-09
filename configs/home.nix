@@ -7,16 +7,14 @@
   home = {
     stateVersion = "24.11";
 
-    sessionPath = ["$HOME/.npm-packages" "$HOME/.bin" "$HOME/.bun/bin" "$HOME/.local/bin"];
+    sessionPath = ["$HOME/.npm-packages" "$HOME/.bun/bin" "$HOME/.local/bin"];
     file = {
       ".npmrc" = {source = ../home/npmrc;};
-      ".bin/git-redate" = {
-        executable = true;
-        source = ../home/bin/git-redate;
-      };
-      ".bin/backup-to-stick" = {
-        executable = true;
-        source = ../home/bin/backup-to-stick;
+      # every script in home/bin, symlinked file-by-file so ~/.local/bin stays
+      # writable for tools that install there themselves
+      ".local/bin" = {
+        source = ../home/bin;
+        recursive = true;
       };
 
       # ".cache/nix-index/files".source =

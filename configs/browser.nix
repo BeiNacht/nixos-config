@@ -4,5 +4,6 @@
     brave
     # librewolf
     tor-browser
+    google-chrome
   ];
 }

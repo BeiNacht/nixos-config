@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+#
+# disk-health — readable SMART summary for your disks.
+#
+# Usage: disk-health [-a] [/dev/sdX ...]
+#   (no devices)  check every physical disk lsblk knows about
+#   -a            also dump the full raw SMART attribute table per disk
+#
+# Needs smartmontools + jq; re-runs itself with sudo if not root.
+
+set -uo pipefail
+
+SHOW_ALL=0
+if [[ "${1:-}" == "-a" ]]; then SHOW_ALL=1; shift; fi
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+if [[ $EUID -ne 0 ]]; then exec sudo "$0" "$@"; fi
+
+for bin in smartctl jq; do
+  command -v "$bin" >/dev/null || { echo "missing: $bin" >&2; exit 1; }
+done
+
+if [[ -t 1 ]]; then
+  R=$'\e[31m' G=$'\e[32m' Y=$'\e[33m' B=$'\e[1m' D=$'\e[2m' N=$'\e[0m'
+else
+  R='' G='' Y='' B='' D='' N=''
+fi
+
+# worst status seen for the current disk: 0 ok, 1 warn, 2 bad
+WORST=0
+mark() { ((${1} > WORST)) && WORST=$1; }
+
+# row <status 0|1|2|-> <label> <value> [note]
+row() {
+  local st=$1 label=$2 val=$3 note=${4:-} icon
+  case $st in
+    0) icon="${G}✔${N}" ;;
+    1) icon="${Y}!${N}"; mark 1 ;;
+    2) icon="${R}✘${N}"; mark 2 ;;
+    *) icon=" " ;;
+  esac
+  printf "  %s %-26s %s%s\n" "$icon" "$label" "$val" "${note:+  ${D}${note}${N}}"
+}
+
+# level <value> <warn-at> <bad-at>  -> 0/1/2 (value >= threshold)
+level() {
+  local v=${1:-0}
+  if ((v >= $3)); then echo 2; elif ((v >= $2)); then echo 1; else echo 0; fi
+}
+
+hours_human() {
+  local h=$1
+  printf "%'d h (%d.%d years)" "$h" $((h / 8766)) $(((h % 8766) * 10 / 8766))
+}
+
+# First number in an attribute's raw string ("36 (Min/Max 20/45)" -> 36).
+# Avoids the packed 48-bit raw values some vendors (Seagate) use.
+attr_raw() {
+  jq -r --argjson id "$1" '
+    [.ata_smart_attributes.table[]? | select(.id == $id) | .raw.string][0] // empty
+  ' <<<"$J" | grep -oE '^[0-9]+' | head -1
+}
+attr_norm() {
+  jq -r --argjson id "$1" '
+    [.ata_smart_attributes.table[]? | select(.id == $id) | .value][0] // empty
+  ' <<<"$J"
+}
+
+report_ata() {
+  local rot v
+  rot=$(jq -r '.rotation_rate // 0' <<<"$J")
+
+  # Any attribute whose normalized value has dropped to its threshold = drive's own fail flag
+  local failing
+  failing=$(jq -r '.ata_smart_attributes.table[]?
+      | select(.thresh > 0 and .value <= .thresh) | .name' <<<"$J" | paste -sd, -)
+  [[ -n $failing ]] && row 2 "Attributes at threshold" "$failing" "drive considers these failed"
+
+  # name|id|warn|bad|explanation
+  local critical=(
+    "Reallocated sectors|5|1|50|bad sectors already swapped for spares"
+    "Pending sectors|197|1|10|unreadable sectors waiting for remap"
+    "Offline uncorrectable|198|1|10|sectors that failed a surface scan"
+    "Reported uncorrectable|187|1|10|read errors ECC couldn't fix"
+    "Command timeouts|188|5|100|drive stopped responding"
+    "Spin retries|10|1|5|motor struggled to spin up"
+    "Reallocation events|196|1|50|remap attempts"
+  )
+  local entry name id w b note
+  for entry in "${critical[@]}"; do
+    IFS='|' read -r name id w b note <<<"$entry"
+    v=$(attr_raw "$id")
+    [[ -z $v ]] && continue
+    row "$(level "$v" "$w" "$b")" "$name" "$v" "$note"
+  done
+
+  v=$(attr_raw 199)
+  [[ -n $v ]] && row "$(level "$v" 1 1000000000)" "Interface CRC errors" "$v" \
+    "cable/connector problem, not the disk itself"
+
+  if ((rot == 0)); then
+    # SATA SSD wear: vendors use different IDs, normalized value ~= life left %
+    local wid
+    for wid in 231 233 177 202 169; do
+      v=$(attr_norm "$wid")
+      if [[ -n $v ]]; then
+        row "$(level $((100 - v)) 80 95)" "Life remaining (approx)" "${v}%" "vendor wear indicator #$wid"
+        break
+      fi
+    done
+  else
+    v=$(attr_raw 193)
+    [[ -n $v ]] && row "$(level "$v" 300000 600000)" "Head load cycles" "$(printf "%'d" "$v")" \
+      "rated ~300k–600k for most drives"
+  fi
+}
+
+report_nvme() {
+  local L='.nvme_smart_health_information_log'
+  local cw spare spare_th used merr elog unsafe rd wr
+  cw=$(jq -r "$L.critical_warning // 0" <<<"$J")
+  spare=$(jq -r "$L.available_spare // 100" <<<"$J")
+  spare_th=$(jq -r "$L.available_spare_threshold // 10" <<<"$J")
+  used=$(jq -r "$L.percentage_used // 0" <<<"$J")
+  merr=$(jq -r "$L.media_errors // 0" <<<"$J")
+  elog=$(jq -r "$L.num_err_log_entries // 0" <<<"$J")
+  unsafe=$(jq -r "$L.unsafe_shutdowns // 0" <<<"$J")
+  rd=$(jq -r "($L.data_units_read // 0) * 512000" <<<"$J")
+  wr=$(jq -r "($L.data_units_written // 0) * 512000" <<<"$J")
+
+  if ((cw != 0)); then row 2 "Critical warning" "0x$(printf %x "$cw")" "controller flagged a problem"
+  else row 0 "Critical warning" "none"; fi
+
+  local st=0
+  ((spare <= spare_th)) && st=2 || { ((spare < 50)) && st=1; }
+  row $st "Spare blocks left" "${spare}%" "fails at ${spare_th}%"
+
+  row "$(level "$used" 80 100)" "Endurance used" "${used}%" "of rated write lifetime"
+  row "$(level "$merr" 1 10)" "Media errors" "$merr" "data integrity errors"
+  row - "Error log entries" "$elog" "usually harmless (often unsupported commands)"
+  row - "Unsafe shutdowns" "$unsafe" "power loss without proper shutdown"
+  row - "Data read / written" "$(numfmt --to=si --round=nearest --suffix=B "$rd") / $(numfmt --to=si --round=nearest --suffix=B "$wr")"
+}
+
+report_selftest() {
+  local t
+  t=$(jq -c '(.ata_smart_self_test_log.standard.table // .nvme_self_test_log.table // [])[0] // empty' <<<"$J")
+  if [[ -z $t ]]; then
+    row - "Last self-test" "none logged" "run: sudo smartctl -t short <dev>"
+    return
+  fi
+  local type status passed hrs
+  type=$(jq -r '.type.string // .self_test_code.string // "?"' <<<"$t")
+  status=$(jq -r '.status.string // .self_test_result.string // "?"' <<<"$t")
+  passed=$(jq -r 'if .status.passed == false or (.self_test_result.value // 0) > 0 and (.self_test_result.value // 0) != 15 then "no" else "yes" end' <<<"$t")
+  hrs=$(jq -r '.lifetime_hours // .power_on_hours // empty' <<<"$t")
+  [[ $passed == yes ]] && st=0 || st=2
+  row "$st" "Last self-test" "$type: $status" "${hrs:+at ${hrs}h}"
+}
+
+report_disk() {
+  local dev=$1
+  J=$(smartctl -j -a "$dev" 2>/dev/null)
+  local rc=$?
+  # exit-status bits 0/1 = bad args / couldn't open device; retry USB bridges with SAT
+  if ((rc & 3)) || [[ -z $J ]]; then
+    J=$(smartctl -j -a -d sat "$dev" 2>/dev/null); rc=$?
+  fi
+  WORST=0
+
+  local model serial fw cap proto smart_ok temp hours cycles
+  model=$(jq -r '.model_name // .scsi_model_name // "unknown model"' <<<"$J")
+  serial=$(jq -r '.serial_number // "?"' <<<"$J")
+  fw=$(jq -r '.firmware_version // "?"' <<<"$J")
+  cap=$(jq -r '.user_capacity.bytes // .nvme_total_capacity // 0' <<<"$J")
+  proto=$(jq -r '.device.protocol // "?"' <<<"$J")
+
+  echo
+  printf "%s%s%s  %s  %s\n" "$B" "$dev" "$N" "$model" \
+    "$( ((cap > 0)) && numfmt --to=si --round=nearest --suffix=B "$cap")"
+  printf "  %sserial %s · firmware %s · %s%s\n" "$D" "$serial" "$fw" "$proto" "$N"
+
+  if ((rc & 3)) || ! jq -e '.smart_status' >/dev/null <<<"$J"; then
+    row 1 "SMART" "not available" "$(jq -r '.smartctl.messages[0].string // "unsupported (USB stick / bridge?)"' <<<"$J")"
+    VERDICTS+=("$dev|3|$model")
+    return
+  fi
+
+  smart_ok=$(jq -r '.smart_status.passed' <<<"$J")
+  if [[ $smart_ok == true ]]; then row 0 "Overall SMART verdict" "PASSED"
+  else row 2 "Overall SMART verdict" "FAILED" "back up NOW and replace"; fi
+
+  temp=$(jq -r '.temperature.current // empty' <<<"$J")
+  if [[ -n $temp ]]; then
+    if [[ $proto == NVMe ]]; then row "$(level "$temp" 70 80)" "Temperature" "${temp}°C"
+    else row "$(level "$temp" 46 56)" "Temperature" "${temp}°C" "HDDs prefer < 45°C"; fi
+  fi
+
+  hours=$(jq -r '.power_on_time.hours // empty' <<<"$J")
+  cycles=$(jq -r '.power_cycle_count // empty' <<<"$J")
+  [[ -n $hours ]] && row - "Powered on" "$(hours_human "$hours")"
+  [[ -n $cycles ]] && row - "Power cycles" "$(printf "%'d" "$cycles")"
+
+  case $proto in
+    ATA) report_ata ;;
+    NVMe) report_nvme ;;
+  esac
+  report_selftest
+
+  if ((SHOW_ALL)) && [[ $proto == ATA ]]; then
+    echo "  ${D}── raw attributes ──${N}"
+    jq -r '.ata_smart_attributes.table[]
+      | "  \(.id|tostring|.+"   "|.[0:4]) \(.name|.+"                          "|.[0:26]) norm \(.value|tostring|.+"   "|.[0:3]) worst \(.worst|tostring|.+"   "|.[0:3]) thr \(.thresh|tostring|.+"   "|.[0:3]) raw \(.raw.string)"' <<<"$J"
+  fi
+
+  VERDICTS+=("$dev|$WORST|$model")
+}
+
+if (($# == 0)); then
+  mapfile -t DEVS < <(lsblk -dnpo NAME,TYPE | awk '$2 == "disk" && $1 !~ /zram|loop/ {print $1}')
+else
+  DEVS=("$@")
+fi
+
+VERDICTS=()
+for d in "${DEVS[@]}"; do report_disk "$d"; done
+
+echo
+echo "${B}Summary${N}"
+for v in "${VERDICTS[@]}"; do
+  IFS='|' read -r dev st model <<<"$v"
+  case $st in
+    0) s="${G}healthy${N}" ;;
+    1) s="${Y}keep an eye on it${N}" ;;
+    2) s="${R}PROBLEM — back up and consider replacing${N}" ;;
+    3) s="${D}no SMART data${N}" ;;
+  esac
+  printf "  %-14s %-28s %s\n" "$dev" "$model" "$s"
+done
+echo

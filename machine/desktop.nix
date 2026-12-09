@@ -10,20 +10,6 @@
   # Hot-swap LUKS drives, by LUKS header UUID: "storage" (USB) and
   # "internal-storage" (SATA). Used for crypttab and the udev unlock rules.
   storageLuksUuid = "fbaa39cb-ff4b-43d0-9ff2-1e9b189a07f1";
-  internalStorageLuksUuid = "db454a2d-ebc0-4503-8a76-dcc23c7a79ea";
-  # ext4 SnapRAID set (USB), by ext4 filesystem UUID. Being converted in place
-  # to LUKS2 with scripts/encrypt-backup-disk.sh; once a disk is done, add it
-  # to encryptedBackupDisks so it's unlocked (label <disk>-crypt) and mounted
-  # from /dev/mapper/<disk>.
-  backupDiskUuids = {
-    disk1 = "3c4b5d00-43c0-48be-81b8-c2b3977e015b";
-    disk2 = "98a75e01-fa80-469e-820c-1e1e275937b8";
-    disk3 = "0301db98-264f-4b18-9423-15691063f73d";
-    parity = "6cce037c-d2d4-4940-bb69-6d2b84fd41aa";
-  };
-  encryptedBackupDisks = [];
-  backupDataDisks = ["disk1" "disk2" "disk3"];
-  backupDisks = builtins.attrNames backupDiskUuids;
 in {
   imports = [
     ../configs/backup-disks.nix
@@ -76,13 +62,11 @@ in {
     };
   in {
     "/home/alex/shared/storage" = hotswapBtrfs "storage";
-    # "/home/alex/shared/internal-storage" = hotswapBtrfs "internal-storage";
   };
 
   environment.etc.crypttab.text = ''
     storage UUID=${storageLuksUuid} /persist/hdd.key nofail,x-systemd.device-timeout=10s
-    internal-storage UUID=${internalStorageLuksUuid} /persist/internal-hdd.key nofail,x-systemd.device-timeout=10s
-    ${lib.concatMapStrings (d: "${d} LABEL=${d}-crypt /persist/backup-hdd.key nofail,x-systemd.device-timeout=10s\n") encryptedBackupDisks}'';
+  '';
 
   systemd.tmpfiles.rules = ["d /persist/snapraid 0700 alex users -"];
 
@@ -242,16 +226,14 @@ in {
       # Keep SATA ports awake so hot-inserted drives are detected (see sata-hotplug)
       SUBSYSTEM=="ata_port", ACTION=="add", TEST=="device/power/control", ATTR{device/power/control}="on"
       # Unlock hot-plugged LUKS drives as soon as they appear
-      SUBSYSTEM=="block", ACTION=="add", ENV{ID_FS_UUID}=="${storageLuksUuid}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-cryptsetup@storage.service"
-      SUBSYSTEM=="block", ACTION=="add", ENV{ID_FS_UUID}=="${internalStorageLuksUuid}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-cryptsetup@internal\x2dstorage.service"
-      ${lib.concatMapStrings (d: ''SUBSYSTEM=="block", ACTION=="add", ENV{ID_FS_TYPE}=="crypto_LUKS", ENV{ID_FS_LABEL}=="${d}-crypt", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-cryptsetup@${d}.service"'' + "\n") encryptedBackupDisks}'';
+      SUBSYSTEM=="block", ACTION=="add", ENV{ID_FS_UUID}=="${storageLuksUuid}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-cryptsetup@storage.service"'';
 
-    ollama = {
-      enable = true;
-      package = pkgs.ollama-rocm; # ROCm build; use pkgs.ollama-vulkan if ROCm gives you trouble
-      # rocmOverrideGfx = "12.0.1"; # only if it doesn't detect the GPU (gfx1201)
-      # host = "0.0.0.0"; openFirewall = true;  # only if other machines should reach it
-    };
+    # ollama = {
+    #   enable = true;
+    #   package = pkgs.ollama-rocm; # ROCm build; use pkgs.ollama-vulkan if ROCm gives you trouble
+    #   # rocmOverrideGfx = "12.0.1"; # only if it doesn't detect the GPU (gfx1201)
+    #   # host = "0.0.0.0"; openFirewall = true;  # only if other machines should reach it
+    # };
     # Optional ChatGPT-style web UI at http://localhost:8080
     # open-webui.enable = true;
   };

@@ -27,7 +27,7 @@ machine/<host>.nix   per-host entry point: hostname, boot/LUKS, disks, secrets, 
 configs/             shared modules, imported selectively by machine files
 configs/services/    one module per self-hosted service (mostly imported by vps-arm)
 configs/home.nix     the single home-manager profile for every host (zsh/p10k, tmux, git, ssh)
-home/                dotfiles + scripts linked into ~/.bin
+home/                dotfiles; home/bin/* scripts linked into ~/.local/bin
 secrets/             sops-encrypted YAML: secrets.yaml (shared) + secrets-<host>.yaml
 overlays/, pkgs/     custom packages (pkgs.psensor) and overlays (`modifications` is on for
                      every host importing user-gui.nix, the rest are opt-in per host)
@@ -97,9 +97,13 @@ sudo nix-env -p /nix/var/nix/profiles/system --list-generations
 | `scripts/postgres-password` | generate a SCRAM-SHA-256 hash for a Postgres password |
 | `scripts/brew-packages-manual-upgrade.sh` | list Homebrew casks that `brew upgrade` skips |
 | `storage-hotswap` | hosts with `backup-disks.nix`: `status` / `rescan` / `mount` / `eject` the hot-swap LUKS drives |
-| `~/.bin/power-draw [-w]` | desktop: current CPU + GPU power draw |
-| `~/.bin/backup-to-stick` | rsync Workspace / Sync / Kamera to the USB stick |
-| `~/.bin/git-redate`, `~/.bin/trim-check` | rewrite commit dates / check that SSD TRIM works |
+| `power-draw [-w]` | desktop: current CPU + GPU power draw |
+| `backup-to-stick` | rsync Workspace / Sync / Kamera to the USB stick |
+| `git-redate`, `trim-check` | rewrite commit dates / check that SSD TRIM works |
+| `disk-health [-a] [dev...]` | readable SMART summary (HDD/SSD/NVMe) for all or given disks |
+| `pause-auto-sleep [app reason]` | toggle a KDE sleep/screen-lock inhibitor |
+| `protonhax`, `steam-prefix-check` | run tools inside a running Proton game / find case-colliding paths in Proton prefixes |
+| `mmsk` | Mars Gaming MMSK mouse configurator via Wine |
 
 ## Temporary workarounds
 
