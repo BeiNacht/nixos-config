@@ -164,30 +164,11 @@ in {
       repo = "ssh://alex@mini.meteor-altered.ts.net/./homeserver/storage/samba/framework/borg";
     };
 
-    samba.settings.shares = shares.share "/home/alex/shared/storage";
+    samba.settings.storage = shares.share "/home/alex/shared/storage";
 
-    snapraid = {
-      enable = true;
-      dataDisks = {
-        d1 = "/run/media/alex/disk1/";
-        d2 = "/run/media/alex/disk2/";
-        d3 = "/run/media/alex/disk3/";
-      };
-      exclude = [
-        "*.unrecoverable"
-        "/tmp/"
-        "/lost+found/"
-      ];
-      parityFiles = [
-        "/run/media/alex/parity/snapraid.parity"
-      ];
-      contentFiles = [
-        "/run/media/alex/disk1/.snapraid.content"
-        "/run/media/alex/disk2/.snapraid.content"
-        "/run/media/alex/disk3/.snapraid.content"
-        "/home/alex/snapraid.content"
-      ];
-    };
+    # Extra copy of the SnapRAID state off the backup disks (the set itself
+    # is defined in configs/backup-disks.nix).
+    snapraid.contentFiles = ["/home/alex/snapraid.content"];
 
     throttled = {
       enable = true;
