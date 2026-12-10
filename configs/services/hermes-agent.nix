@@ -14,6 +14,10 @@
     mode = "0440";
   };
 
+  environment.persistence."/persist".directories = [
+    "/var/lib/hermes"
+  ];
+
   services.hermes-agent = {
     enable = true;
     # `hermes` CLI on PATH with HERMES_HOME pointing at the service state,
