@@ -11,6 +11,7 @@
     # rust
     cargo
     nodejs
+    pnpm
 
     codegraph # pre-indexed code knowledge graph for AI coding agents
 

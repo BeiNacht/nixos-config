@@ -5,6 +5,9 @@
       fsType = "btrfs";
       options = [
         "subvol=root"
+        # Wait indefinitely for the LUKS passphrase (console or initrd SSH)
+        # instead of dropping to the emergency shell after the default 90s.
+        "x-systemd.device-timeout=0"
         "discard=async"
         "compress=zstd"
         "nodiratime"

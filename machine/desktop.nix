@@ -12,7 +12,6 @@
   storageLuksUuid = "fbaa39cb-ff4b-43d0-9ff2-1e9b189a07f1";
 in {
   imports = [
-    ../configs/backup-disks.nix
     ../configs/borg.nix
     ../configs/browser.nix
     ../configs/common-linux.nix
@@ -28,7 +27,6 @@ in {
     ../configs/sunshine.nix
     ../configs/user-gui.nix
     ../configs/user.nix
-    # (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
   sops = {
@@ -62,10 +60,19 @@ in {
     };
   in {
     "/home/alex/shared/storage" = hotswapBtrfs "storage";
+    # Internal NVMe (Force MP510) for the Steam library: mounted at boot so
+    # it is there before Steam starts, but boot doesn't depend on it.
+    "/home/alex/shared/games" = {
+      device = "/dev/mapper/games";
+      fsType = "btrfs";
+      options = ["noatime" "compress=zstd:1" "nofail" "x-systemd.device-timeout=10s"];
+    };
   };
 
+  # games: same keyfile as storage; discard passes TRIM through to the SSD.
   environment.etc.crypttab.text = ''
     storage UUID=${storageLuksUuid} /persist/hdd.key nofail,x-systemd.device-timeout=10s
+    games /dev/disk/by-id/nvme-Force_MP510_193082060001277028AC-part1 /persist/hdd.key nofail,discard,x-systemd.device-timeout=10s
   '';
 
   systemd.tmpfiles.rules = ["d /persist/snapraid 0700 alex users -"];

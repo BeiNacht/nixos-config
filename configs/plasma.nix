@@ -56,7 +56,6 @@
       kdiskmark
       krusader
       ktimetracker
-      maliit-keyboard
     ];
 
     persistence."/persist" = {

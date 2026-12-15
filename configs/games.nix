@@ -34,21 +34,20 @@
   };
 
   environment.systemPackages = with pkgs; [
-    # shadps4
     gamemode
     heroic
     lutris
     mangohud
     pcsx2
-    #proton-cachyos
+    proton-cachyos
     protontricks
     protonup-qt
     steamtinkerlaunch
+    umu-launcher
     vkbasalt
     vulkan-tools
     wine
     winetricks
-    lutris
   ];
 
   # home-manager.users.alex = {
