@@ -39,7 +39,7 @@
     lutris
     mangohud
     pcsx2
-    # proton-cachyos
+    proton-ge-bin
     protontricks
     protonup-qt
     steamtinkerlaunch
