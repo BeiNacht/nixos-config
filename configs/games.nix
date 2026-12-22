@@ -39,7 +39,6 @@
     lutris
     mangohud
     pcsx2
-    proton-ge-bin
     protontricks
     protonup-qt
     steamtinkerlaunch

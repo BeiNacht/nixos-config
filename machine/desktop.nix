@@ -140,6 +140,9 @@ in {
 
   networking = {
     hostName = "desktop";
+    # The LAN router drops traffic from rotating IPv6 privacy (temporary)
+    # addresses it hasn't learned, so only the stable address works.
+    tempAddresses = "disabled";
   };
 
   programs = {
