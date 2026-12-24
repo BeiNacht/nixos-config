@@ -10,7 +10,7 @@
       openFirewall = true;
       signal = {
         enable = true;
-        relayHosts = ["152.53.18.107"];
+        relayHosts = ["szczepan.ski"];
       };
       relay = {
         enable = true;

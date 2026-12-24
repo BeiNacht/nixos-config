@@ -29,6 +29,7 @@ in {
     ../configs/services/kokoro.nix
     ../configs/services/nextcloud.nix
     ../configs/services/paperless.nix
+    ../configs/services/rustdesk-server.nix
 #    ../configs/services/aniworld.nix
     ../configs/services/uptime-kuma.nix
 
