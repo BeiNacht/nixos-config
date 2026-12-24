@@ -15,6 +15,8 @@
 
     codegraph # pre-indexed code knowledge graph for AI coding agents
 
+    claude-monitor
+
     harlequin # tui sql client
     python313
   ];

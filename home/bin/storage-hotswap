@@ -109,7 +109,8 @@ case "$cmd" in
         [[ -z "$disk" ]] && disk="$(basename "$backing")"
       fi
 
-      # Stop only the .mount; the .automount stays armed for the next insert.
+      # Stop only the .mount; the .automount stays armed for the next insert
+      # (for storage it goes away with the LUKS mapping and returns on insert).
       systemctl stop "$(systemd-escape --path --suffix=mount "$mp")"
       if [[ -e "/dev/mapper/$d" ]]; then
         systemctl stop "systemd-cryptsetup@$(systemd-escape "$d").service"

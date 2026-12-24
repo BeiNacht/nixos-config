@@ -42,14 +42,12 @@ in {
   # Hot-swappable drives: LUKS "storage" (USB) and "internal-storage" (SATA),
   # plus the ext4 backup set disk1-3 + parity (SnapRAID, data disks pooled by
   # mergerfs, LUKS where listed in encryptedBackupDisks). None is required for boot (nofail). Plugging a LUKS
-  # drive in unlocks it via udev; the first access to a mount point mounts it
-  # via automount. Use `sudo storage-hotswap eject <name>` before pulling one.
+  # drive in unlocks it via udev, which arms its automount (systemd.automounts
+  # below); the first access to the mount point then mounts it. Use `sudo storage-hotswap eject <name>` before pulling one.
   fileSystems = let
     hotswapOptions = [
       "noatime"
-      "noauto" # Don't mount at boot
-      "x-systemd.automount" # Mount on first access
-      "x-systemd.idle-timeout=10min" # Unmount after 10 mins of silence
+      "noauto" # Don't mount at boot; systemd.automounts below mounts on first access
       "x-systemd.device-timeout=10s" # Fail fast if the drive isn't plugged in
       "nofail" # Boot proceeds normally if the drive is missing
     ];
@@ -59,6 +57,10 @@ in {
       options = ["autodefrag" "compress=zstd" "nodiratime"] ++ hotswapOptions;
     };
   in {
+    # No fstab automount here: an always-armed autofs trigger blocks every
+    # access for device-timeout while the drive is unplugged (Steam stalled
+    # for minutes on login scanning its library there). The automount is
+    # defined below and only exists while /dev/mapper/storage does.
     "/home/alex/shared/storage" = hotswapBtrfs "storage";
     # Internal NVMe (Force MP510) for the Steam library: mounted at boot so
     # it is there before Steam starts, but boot doesn't depend on it.
@@ -128,6 +130,18 @@ in {
   powerManagement.powertop.enable = lib.mkForce false;
 
   systemd = {
+    # Armed when the unlocked storage drive appears (udev -> cryptsetup ->
+    # dev-mapper-storage.device), torn down when it disappears (eject/unplug).
+    # Without the drive, /home/alex/shared/storage is just an empty directory.
+    automounts = [
+      {
+        where = "/home/alex/shared/storage";
+        wantedBy = ["dev-mapper-storage.device"];
+        bindsTo = ["dev-mapper-storage.device"];
+        after = ["dev-mapper-storage.device"];
+        automountConfig.TimeoutIdleSec = "10min";
+      }
+    ];
     services = {
       monitor = {
         description = "AMDGPU Control Daemon";
