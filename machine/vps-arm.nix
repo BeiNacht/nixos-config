@@ -30,7 +30,7 @@ in {
     ../configs/services/nextcloud.nix
     ../configs/services/paperless.nix
     ../configs/services/rustdesk-server.nix
-#    ../configs/services/aniworld.nix
+    #    ../configs/services/aniworld.nix
     ../configs/services/uptime-kuma.nix
 
     # ../configs/services/frigate.nix
@@ -94,20 +94,8 @@ in {
   networking = {
     hostName = "vps-arm"; # Define your hostname.
     nftables.enable = true;
+    # enp7s0 is configured by systemd-networkd below (systemd.network.networks."10-wan").
     useDHCP = false;
-    defaultGateway6 = {
-      address = "fe80::1";
-      interface = "enp7s0";
-    };
-    interfaces.enp7s0 = {
-      useDHCP = true;
-      ipv6.addresses = [
-        {
-          address = "2a0a:4cc0:c0:30aa::1";
-          prefixLength = 64;
-        }
-      ];
-    };
     firewall = {
       allowPing = true;
       checkReversePath = "loose";
@@ -323,17 +311,19 @@ in {
       enable = true;
 
       networks = {
-        # "10-wan" = {
-        #   matchConfig.Name = "enp1s0";
-        #   networkConfig = {
-        #     # start a DHCP Client for IPv4 Addressing/Routing
-        #     DHCP = "ipv4";
-        #     # accept Router Advertisements for Stateless IPv6 Autoconfiguraton (SLAAC)
-        #     IPv6AcceptRA = true;
-        #   };
-        #   # make routing on this interface a dependency for network-online.target
-        #   linkConfig.RequiredForOnline = "routable";
-        # };
+        # Must sort before the "71-default.network" that systemd-network-generator
+        # creates from the `ip=dhcp` kernel param; networkd drops addresses it
+        # didn't configure itself, so the static IPv6 has to live here.
+        "10-wan" = {
+          matchConfig.Name = "enp7s0";
+          networkConfig = {
+            DHCP = "ipv4";
+            IPv6AcceptRA = false;
+          };
+          address = ["2a0a:4cc0:c0:30aa::1/64"];
+          gateway = ["fe80::1"];
+          linkConfig.RequiredForOnline = "routable";
+        };
         "50-wg0" = {
           matchConfig.Name = "wg0";
 
