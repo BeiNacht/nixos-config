@@ -38,7 +38,25 @@
     };
     kernelPackages = pkgs.linuxPackages_latest;
     # extraModulePackages = with pkgs.linuxPackages_latest; [rtl88x2bu];
+
+    # Hard freezes under load left nothing in the journal. Turn lockups into
+    # a panic + reboot after 10 s so the oops lands in efi-pstore
+    # (/sys/fs/pstore, archived to /var/lib/systemd/pstore) instead of the
+    # machine hanging silently.
+    kernel.sysctl = {
+      "kernel.nmi_watchdog" = 1;
+      "kernel.softlockup_panic" = 1;
+      "kernel.hardlockup_panic" = 1;
+      "kernel.hung_task_panic" = 1;
+      "kernel.panic_on_oops" = 1;
+      "kernel.panic" = 10;
+    };
   };
+
+  # powertop --auto-tune disables the NMI watchdog; turn it back on afterwards.
+  systemd.services.powertop.postStart = ''
+    echo 1 > /proc/sys/kernel/nmi_watchdog
+  '';
 
   networking = {
     hostName = "thinkpad";
@@ -131,11 +149,11 @@
       levels = [
         [0 0 55]
         [1 50 64]
-        [2 60 70]
-        [3 66 74]
-        [4 71 77]
-        [5 74 80]
-        [7 77 84]
+        [2 60 90]
+        [3 88 92]
+        [4 92 95]
+        [5 95 97]
+        [7 95 101]
         ["level auto" 82 32767]
       ];
     };
