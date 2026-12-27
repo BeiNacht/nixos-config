@@ -99,12 +99,17 @@
     (final: prev: {btop = prev.btop.override {cudaSupport = true;};})
   ];
 
-  # Let btop read the root-only RAPL energy counters (CPU package watts) and
-  # Intel iGPU stats without sudo, matching upstream's `make setcap`.
+  # Let btop read the root-only RAPL energy counters (CPU package watts)
+  # without sudo. No cap_perfmon (upstream's `make setcap` adds it for Intel
+  # iGPU stats): btop's i915 PMU events hard-locked the machine on kernel
+  # 7.3.9 (2026-12-27). i915_pmu_event_add, called from finish_task_switch with
+  # the runqueue lock held, queues delayed work -> try_to_wake_up takes the same
+  # rq lock -> self-deadlock, typically when starting a game. Without
+  # cap_perfmon (perf_event_paranoid=2) btop can't open i915 events.
   security.wrappers.btop = {
     owner = "root";
     group = "root";
-    capabilities = "cap_perfmon,cap_dac_read_search+ep";
+    capabilities = "cap_dac_read_search+ep";
     source = "${pkgs.btop}/bin/btop";
   };
 
@@ -151,21 +156,26 @@
       levels = [
         [0 0 55]
         [1 50 64]
-        [2 60 90]
-        [3 88 92]
-        [4 92 95]
+        [2 60 87]
+        [3 85 89]
+        [4 88 95]
         [5 95 97]
         [7 95 101]
         ["level auto" 82 32767]
       ];
     };
 
-    # Cap CPU package power (stock firmware limits are PL1 55 W / PL2 78 W)
-    # so sustained load produces less heat for the fans to deal with. AC uses
-    # the same 25/35 W as battery: at 35 W, sustained multi-client GW load kept
-    # the package at 83-86 °C, above thinkfan's 82 °C "level auto" handover.
+    # Package power limits pinned to the stock firmware values (PL1 55 W /
+    # PL2 78 W), i.e. uncapped; heat is handled by undervolting instead.
     # throttled re-applies the limits periodically, since the X1 Extreme
     # firmware resets them (e.g. on AC plug/unplug or resume).
+    #
+    # Undervolt: scripts/undervolt-test.sh (2026-12-27, full-length runs with
+    # PL1/PL2 capped at 25/35 W) passed down to -135 mV and failed at -140 mV;
+    # -115 mV keeps a 20 mV margin. Not yet re-tested at the 55/78 W limits.
+    # The hard lockups of that day were not the undervolt but an i915 PMU
+    # deadlock (see the btop wrapper above). Core and cache share a rail, so
+    # they must carry the same offset. GPU/UNCORE/ANALOGIO are untested, stay 0.
     throttled = {
       enable = true;
       extraConfig = ''
@@ -176,9 +186,9 @@
 
         [BATTERY]
         Update_Rate_s: 30
-        PL1_Tdp_W: 25
+        PL1_Tdp_W: 55
         PL1_Duration_s: 28
-        PL2_Tdp_W: 35
+        PL2_Tdp_W: 78
         PL2_Duration_S: 0.002
         Trip_Temp_C: 85
         cTDP: 0
@@ -186,13 +196,27 @@
 
         [AC]
         Update_Rate_s: 5
-        PL1_Tdp_W: 25
+        PL1_Tdp_W: 55
         PL1_Duration_s: 28
-        PL2_Tdp_W: 35
+        PL2_Tdp_W: 78
         PL2_Duration_S: 0.002
         Trip_Temp_C: 90
         cTDP: 0
         Disable_BDPROCHOT: False
+
+        [UNDERVOLT.BATTERY]
+        CORE: -115
+        GPU: 0
+        CACHE: -115
+        UNCORE: 0
+        ANALOGIO: 0
+
+        [UNDERVOLT.AC]
+        CORE: -115
+        GPU: 0
+        CACHE: -115
+        UNCORE: 0
+        ANALOGIO: 0
       '';
     };
   };
@@ -213,7 +237,14 @@
     enable = true;
     powertop.enable = true;
     # cpuFreqGovernor = "powersave";
+    # Cap the clock at 2.7 GHz (i7-8750H: 2.2 GHz base, 4.1 GHz max turbo)
+    # for less heat and fan noise. Turbo still works up to this ceiling.
+    # Set at boot by cpufreq.service (cpupower frequency-set -u), in kHz.
+    cpufreq.max = 2700000;
   };
+
+  # Tools used by scripts/undervolt-test.sh (MSR access, load, monitoring).
+  environment.systemPackages = with pkgs; [msr-tools stress-ng s-tui];
 
   system.stateVersion = "24.11";
 }

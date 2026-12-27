@@ -16,8 +16,12 @@
   #      "Allow restoring" ticked, so later sessions start without a prompt.
   environment.systemPackages = [pkgs.kdePackages.krfb];
 
-  # Start krfb in the background with each graphical login.
-  systemd.user.services.krfb = {
+  # Start krfb in the background with each graphical login. The unit name
+  # matters: xdg-desktop-portal derives the caller's app ID from it, and only
+  # recognises the app-<id>@<instance>.service form (what systemd's XDG
+  # autostart generator emits). Under a plain "krfb.service" the app ID is
+  # empty, the portal won't persist the grant, and every restart re-prompts.
+  systemd.user.services."app-org.kde.krfb@autostart" = {
     description = "KDE desktop sharing (VNC) server";
     wantedBy = ["graphical-session.target"];
     partOf = ["graphical-session.target"];

@@ -29,6 +29,10 @@ in {
         configurationLimit = 10;
         enableCryptodisk = true;
         useOSProber = true;
+        # /boot is FAT (no journal): flush the freshly written grub.cfg right
+        # away, so a crash shortly after a rebuild can't leave it empty
+        # (happened on thinkpad 2026-12-27, leaving only a GRUB shell).
+        extraInstallCommands = "${pkgs.coreutils}/bin/sync -f /boot";
       };
     };
 
@@ -37,7 +41,14 @@ in {
       cleanOnBoot = true;
     };
     consoleLogLevel = 0;
-    kernel.sysctl = {"vm.max_map_count" = 262144;};
+    kernel.sysctl = {
+      "vm.max_map_count" = 262144;
+      # On a hard/soft lockup, dump every CPU's stack, not just the one that
+      # tripped the watchdog: the CPU holding the contended lock is usually
+      # the culprit and is otherwise missing from the report.
+      "kernel.hardlockup_all_cpu_backtrace" = 1;
+      "kernel.softlockup_all_cpu_backtrace" = 1;
+    };
     supportedFilesystems = ["btrfs"];
 
     # Roll / back to the blank snapshot on every boot (impermanence). Runs only
@@ -126,6 +137,9 @@ in {
     persistence."/persist" = {
       directories = [
         "/var/lib/nixos"
+        # Kernel panic logs archived from efi-pstore by systemd-pstore; without
+        # this they are wiped with / on the next boot.
+        "/var/lib/systemd/pstore"
         "/var/lib/tailscale"
         "/var/lib/tuptime"
         "/var/lib/vnstat"
