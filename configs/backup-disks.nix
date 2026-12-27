@@ -1,10 +1,10 @@
-# Hot-swappable SnapRAID backup set (USB): LUKS2 disk1-3 + parity (label
-# <disk>-crypt, key /persist/backup-hdd.key), formatted with
-# scripts/format-backup-disks.sh: btrfs data disks pooled by mergerfs at
-# /home/alex/shared/backup, ext4 parity. Plugging a disk in unlocks it via
-# udev; the first access to a mount point mounts it via automount. None is
-# required for boot (nofail). Use `sudo storage-hotswap eject backup` before
-# pulling them.
+# Hot-swappable SnapRAID backup set (USB): LUKS2 disk1-3 + parity when
+# withParity is set (label <disk>-crypt, key /persist/backup-hdd.key),
+# formatted with scripts/format-backup-disks.sh: btrfs data disks pooled by
+# mergerfs at /home/alex/shared/backup, ext4 parity. Plugging a disk in
+# unlocks it via udev; the first access to a mount point mounts it via
+# automount. None is required for boot (nofail). Use
+# `sudo storage-hotswap eject backup` before pulling them.
 #
 # The set can move between hosts that import this module, as long as each has
 # a copy of /persist/backup-hdd.key. SnapRAID state lives on the data disks
@@ -15,8 +15,13 @@
   pkgs,
   ...
 }: let
+  # Currently no parity disk: the old parity drive replaced a failing disk3,
+  # so the set is just the mergerfs pool and SnapRAID is off. To bring parity
+  # back, format a disk as "parity", set this to true, add parity back to
+  # backup_disks in home/bin/storage-hotswap and run a full `snapraid sync`.
+  withParity = false;
   backupDataDisks = ["disk1" "disk2" "disk3"];
-  backupDisks = backupDataDisks ++ ["parity"];
+  backupDisks = backupDataDisks ++ lib.optional withParity "parity";
   key = "/persist/backup-hdd.key";
   mountpoint = d: "/home/alex/shared/${d}";
 
@@ -72,7 +77,7 @@ in {
   services.udev.extraRules =
     lib.concatMapStrings (d: ''SUBSYSTEM=="block", ACTION=="add", ENV{ID_FS_TYPE}=="crypto_LUKS", ENV{ID_FS_LABEL}=="${d}-crypt", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-cryptsetup@${d}.service"'' + "\n") backupDisks;
 
-  services.snapraid = {
+  services.snapraid = lib.mkIf withParity {
     enable = true;
     dataDisks = lib.genAttrs backupDataDisks (d: "${mountpoint d}/");
     parityFiles = ["${mountpoint "parity"}/snapraid.parity"];
@@ -87,7 +92,7 @@ in {
     extraConfig = "autosave 100";
   };
 
-  systemd.services = let
+  systemd.services = lib.mkIf withParity (let
     inherit (config.services) snapraid;
     stateDirs = lib.unique (map dirOf (snapraid.parityFiles ++ snapraid.contentFiles));
     # snapraid redraws its progress line with \r, which the journal stores as
@@ -162,17 +167,18 @@ in {
     snapraid-scrub = lib.recursiveUpdate manual {
       serviceConfig.ExecStart = lib.mkForce "${snapraidLogged} scrub -p ${toString snapraid.scrub.plan} -o ${toString snapraid.scrub.olderThan}";
     };
-  };
+  });
 
-  environment.systemPackages = with pkgs; [
-    snapraid
-    smartmontools
-    mergerfs
+  environment.systemPackages = with pkgs;
+    lib.optional withParity snapraid
+    ++ [
+      smartmontools
+      mergerfs
 
-    (writeShellApplication {
-      name = "storage-hotswap";
-      runtimeInputs = [coreutils util-linux systemd cryptsetup];
-      text = builtins.readFile ../home/bin/storage-hotswap;
-    })
-  ];
+      (writeShellApplication {
+        name = "storage-hotswap";
+        runtimeInputs = [coreutils util-linux systemd cryptsetup];
+        text = builtins.readFile ../home/bin/storage-hotswap;
+      })
+    ];
 }

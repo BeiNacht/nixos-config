@@ -12,7 +12,8 @@
 # (data disks are pooled by mergerfs at /home/alex/shared/backup).
 set -euo pipefail
 
-backup_disks=(disk1 disk2 disk3 parity)
+# No parity disk at the moment (see withParity in configs/backup-disks.nix).
+backup_disks=(disk1 disk2 disk3)
 pool=/home/alex/shared/backup
 
 mountpoint_for() {
