@@ -55,7 +55,7 @@
       handbrake
       keepassxc
       nextcloud-client
-      pinta
+      # pinta
       simple-scan
 
       # discord
