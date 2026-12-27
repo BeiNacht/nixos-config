@@ -59,6 +59,14 @@
     echo 1 > /proc/sys/kernel/nmi_watchdog
   '';
 
+  # Disable the touchpad: libinput 1.33's tap state machine hits
+  # `tp->tap.nfingers_down <= tp->nfingers_down` and aborts kwin_wayland
+  # (seen repeatedly when starting a second Guild Wars instance under load).
+  # LIBINPUT_IGNORE_DEVICE makes libinput skip it entirely; TrackPoint stays.
+  services.udev.extraRules = ''
+    ACTION=="add|change", KERNEL=="event*", ATTRS{name}=="Synaptics TM3418-002", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+  '';
+
   networking = {
     hostName = "thinkpad";
     firewall = {enable = false;};
