@@ -18,6 +18,19 @@
         "root"
       ];
       "passwd program" = "/run/wrappers/bin/passwd %u";
+
+      # macOS negotiates its AAPL SMB extensions once per connection, so once
+      # the Time Machine share (vfs_fruit) is mounted it expects fruit on every
+      # share; without it, Finder can create folders on plain shares but not
+      # open them. Load fruit for all shares, as vfs_fruit(8) recommends.
+      "vfs objects" = "catia fruit streams_xattr";
+      "fruit:metadata" = "stream";
+      "fruit:model" = "MacSamba";
+      "fruit:posix_rename" = "yes";
+      "fruit:veto_appledouble" = "no";
+      "fruit:nfs_aces" = "no";
+      "fruit:wipe_intentionally_left_blank_rfork" = "yes";
+      "fruit:delete_empty_adfiles" = "yes";
     };
   };
 }

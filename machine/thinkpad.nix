@@ -4,7 +4,9 @@
   inputs,
   outputs,
   ...
-}: {
+}: let
+  shares = import ../configs/samba-shares.nix;
+in {
   imports = [
     ./thinkpad/hardware-configuration.nix
     ../configs/backup-disks.nix
@@ -16,7 +18,8 @@
     ../configs/games.nix
     ../configs/plasma-desktop.nix
     ../configs/plasma-vnc.nix
-    # ../configs/sunshine.nix
+    ../configs/samba.nix
+    ../configs/sunshine.nix
     ../configs/user.nix
   ];
 
@@ -51,6 +54,32 @@
       "kernel.hung_task_panic" = 1;
       "kernel.panic_on_oops" = 1;
       "kernel.panic" = 10;
+    };
+  };
+
+  # USB storage drives taken over from mini, at the same paths so existing
+  # clients (Time Machine, Home Assistant, borg repos under storage/samba/)
+  # only need the host changed. Not needed for boot; mounted on first access.
+  fileSystems = let
+    usbOptions = [
+      "noatime"
+      "noauto"
+      "x-systemd.automount"
+      "x-systemd.device-timeout=10s"
+      "nofail"
+    ];
+  in {
+    # Seagate Expansion+ (NAAGL0TQ), mini's former storage drive.
+    "/home/alex/homeserver/storage" = {
+      device = "/dev/disk/by-uuid/8525a64b-4765-468f-8ca9-08544b42fbc7";
+      fsType = "ext4";
+      options = usbOptions;
+    };
+    # Seagate Expansion HDD (NAC5SQJ6), 5 TB.
+    "/home/alex/homeserver/share" = {
+      device = "/dev/disk/by-uuid/3d51a527-0b88-423c-804f-9cd98372f6a0";
+      fsType = "btrfs";
+      options = ["compress=zstd"] ++ usbOptions;
     };
   };
 
@@ -143,6 +172,14 @@
   services = {
     xserver.videoDrivers = ["nvidia"];
 
+    # Same shares as mini had (see fileSystems above).
+    samba.settings = {
+      storage = shares.share "/home/alex/homeserver/storage";
+      share = shares.share "/home/alex/homeserver/share";
+      homeassistant = shares.share "/home/alex/homeserver/storage/homeassistant";
+      timemachine = shares.timeMachine "/home/alex/homeserver/storage/timemachine";
+    };
+
     locate = {
       prunePaths = ["/mnt" "/nix"];
     };
@@ -225,13 +262,13 @@
   # direct-scanned-out, the captured framebuffer switches to the NVIDIA
   # buffer, Sunshine reinitializes its VAAPI encoder and segfaults tearing
   # the old one down. Keep KWin compositing so the framebuffer never changes.
-  # environment.sessionVariables.KWIN_DRM_NO_DIRECT_SCANOUT = "1";
+  environment.sessionVariables.KWIN_DRM_NO_DIRECT_SCANOUT = "1";
 
   # The UHD 630's iHD HEVC encoder passes Sunshine's startup probe (CQP) but
   # fails the first real frame with the VBR rate control Sunshine uses for a
   # stream ("Failed to end picture encode issue: 24"), and Sunshine aborts.
   # Don't advertise HEVC so Moonlight negotiates H.264, which works.
-  # services.sunshine.settings.hevc_mode = 1;
+  services.sunshine.settings.hevc_mode = 1;
 
   powerManagement = {
     enable = true;
@@ -245,6 +282,9 @@
 
   # Tools used by scripts/undervolt-test.sh (MSR access, load, monitoring).
   environment.systemPackages = with pkgs; [msr-tools stress-ng s-tui];
+
+  # Samba's user database (smbpasswd) would otherwise be wiped with / on boot.
+  environment.persistence."/persist".directories = ["/var/lib/samba"];
 
   system.stateVersion = "24.11";
 }
