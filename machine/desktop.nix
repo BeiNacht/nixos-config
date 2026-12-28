@@ -10,6 +10,7 @@
   # Hot-swap LUKS drives, by LUKS header UUID: "storage" (USB) and
   # "internal-storage" (SATA). Used for crypttab and the udev unlock rules.
   storageLuksUuid = "fbaa39cb-ff4b-43d0-9ff2-1e9b189a07f1";
+  radicle = pkgs.radicle-node;
 in {
   imports = [
     ../configs/borg.nix
@@ -30,7 +31,10 @@ in {
   ];
 
   sops = {
+    # Root-only env file for radicle-node; systemd reads it before dropping to alex.
+    templates."radicle-node.env".content = "RAD_PASSPHRASE=${config.sops.placeholder.radicle-passphrase}";
     secrets = {
+      radicle-passphrase.sopsFile = ../secrets/secrets-desktop.yaml;
       borg-key = {
         sopsFile = ../secrets/secrets-desktop.yaml;
         owner = config.users.users.alex.name;
@@ -183,6 +187,8 @@ in {
 
       xmrig
       monero-gui
+
+      radicle # rad CLI, git-remote-rad, radicle-node
     ];
     persistence."/persist" = {
       directories = [
@@ -195,6 +201,29 @@ in {
         }
         # "/var/lib/open-webui"   # if you enable open-webui
       ];
+    };
+  };
+
+  # nixpkgs marks radicle-node insecure (private repos are not encrypted
+  # between nodes); allowed by name so it survives version bumps.
+  nixpkgs.config.allowInsecurePredicate = pkg: lib.getName pkg == "radicle-node";
+
+  # Radicle node as alex, using ~/.radicle (create the identity first with
+  # `rad auth`). Not started at boot: `sudo systemctl start|stop radicle-node`.
+  # The key's passphrase comes from sops (radicle-passphrase) as RAD_PASSPHRASE.
+  systemd.services.radicle-node = {
+    description = "Radicle node (alex)";
+    after = ["network-online.target"];
+    wants = ["network-online.target"];
+    path = [pkgs.git];
+    environment.RAD_HOME = "/home/alex/.radicle";
+    serviceConfig = {
+      User = "alex";
+      Group = config.users.users.alex.group;
+      ExecStart = "${radicle}/bin/radicle-node";
+      EnvironmentFile = config.sops.templates."radicle-node.env".path;
+      Restart = "on-failure";
+      RestartSec = 5;
     };
   };
 
