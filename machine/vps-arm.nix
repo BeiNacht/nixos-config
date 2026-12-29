@@ -19,18 +19,19 @@ in {
     ../configs/initrd-ssh.nix
     ../configs/samba.nix
 
-    ../configs/services/actual.nix
+    # ../configs/services/actual.nix
     ../configs/services/adguardhome.nix
+    ../configs/services/aniworld.nix
     ../configs/services/audiobookshelf.nix
     ../configs/services/gitea.nix
     ../configs/services/goaccess.nix
     ../configs/services/hermes-agent.nix
     ../configs/services/immich.nix
     ../configs/services/kokoro.nix
+    ../configs/services/monize.nix
     ../configs/services/nextcloud.nix
     ../configs/services/paperless.nix
     ../configs/services/rustdesk-server.nix
-    ../configs/services/aniworld.nix
     ../configs/services/uptime-kuma.nix
 
     # ../configs/services/frigate.nix

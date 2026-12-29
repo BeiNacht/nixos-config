@@ -16,6 +16,7 @@
       borgbackup
       # btrfs-progs # utils for btrfs
       doggo # DNS Resolver
+      dix # closure diff, used by `nh` on remote hosts
       dust
       ncdu
       duf # dfc alternative
