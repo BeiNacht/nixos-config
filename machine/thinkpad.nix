@@ -277,7 +277,7 @@ in {
     # Cap the clock at 2.7 GHz (i7-8750H: 2.2 GHz base, 4.1 GHz max turbo)
     # for less heat and fan noise. Turbo still works up to this ceiling.
     # Set at boot by cpufreq.service (cpupower frequency-set -u), in kHz.
-    cpufreq.max = 2700000;
+    cpufreq.max = 2500000;
   };
 
   # Tools used by scripts/undervolt-test.sh (MSR access, load, monitoring).
