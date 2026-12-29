@@ -1,44 +1,45 @@
-{pkgs, ...}: {
-  environment = {
-    persistence."/persist" = {
-      directories = [
-        "/var/lib/aniworld"
+let
+  hostname = "vps-arm.meteor-altered.ts.net";
+  dataDir = "/var/lib/aniworld";
+  downloadDir = "/home/alex/storage/aniworld";
+in {
+  environment.persistence."/persist".directories = [dataDir];
+
+  systemd.tmpfiles.rules = [
+    "d ${dataDir} 0755 alex users -"
+    "d ${downloadDir} 0755 alex users -"
+  ];
+
+  virtualisation.oci-containers = {
+    backend = "docker";
+    containers.aniworld = {
+      image = "ghcr.io/phoenixthrush/aniworld-downloader:latest";
+      # Run as alex so downloads are writable over the samba `storage` share.
+      user = "1000:100";
+      ports = ["127.0.0.1:8081:8080"];
+      volumes = [
+        "${downloadDir}:/app/Downloads"
+        "${dataDir}:/home/aniworld/.aniworld"
       ];
     };
   };
 
-  systemd.services.aniworld = {
-    description = "Run aniworld from a managed Python virtual environment";
-    wantedBy = ["multi-user.target"];
-    after = ["network.target"];
-
-    path = [pkgs.python313 pkgs.ffmpeg];
-
-    script = ''
-      set -euo pipefail
-
-      venv_dir="/var/lib/aniworld/.venv"
-
-      if [ ! -x "$venv_dir/bin/python" ]; then
-        python -m venv "$venv_dir"
-      fi
-
-      source "$venv_dir/bin/activate"
-
-      pip install --upgrade pip
-      pip install --upgrade aniworld
-
-      exec aniworld -w -wE
-    '';
-
-    serviceConfig = {
-      Type = "simple";
-      Restart = "always";
-      RestartSec = "5s";
-      User = "alex";
-      Group = "users";
-      StateDirectory = "aniworld";
-      WorkingDirectory = "/var/lib/aniworld";
+  # Tailscale-only, like kokoro (8443).
+  services.nginx.virtualHosts.aniworld = {
+    serverName = hostname;
+    onlySSL = true;
+    listen = [
+      {
+        addr = "0.0.0.0";
+        port = 8444;
+        ssl = true;
+      }
+    ];
+    sslCertificate = "/var/lib/nginx/${hostname}.crt";
+    sslCertificateKey = "/var/lib/nginx/${hostname}.key";
+    locations."/" = {
+      proxyPass = "http://127.0.0.1:8081";
+      proxyWebsockets = true;
     };
   };
 }

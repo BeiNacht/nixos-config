@@ -176,6 +176,54 @@ in {
       amdgpu_top
       # Reads zenpower (CPU) + amdgpu_top (GPU) sensors, both desktop-only.
       (writeShellScriptBin "power-draw" (builtins.readFile ../home/bin/power-draw))
+      deskflow
+      # screen-mode small|big|both: switch between the small OLED only (DP-1,
+      # with Deskflow running), the 32" OLED only (DP-3, Deskflow stopped), or
+      # both. No argument toggles between small and big.
+      (writeShellApplication {
+        name = "screen-mode";
+        runtimeInputs = [kdePackages.libkscreen procps util-linux deskflow];
+        text = ''
+          big=DP-3   # 32" 4K OLED
+          small=DP-1 # small 2880x1800 OLED
+
+          start_deskflow() {
+            pgrep -x deskflow >/dev/null || setsid -f deskflow >/dev/null 2>&1
+          }
+          stop_deskflow() {
+            pkill -x deskflow || true
+            pkill -x deskflow-core || true
+          }
+
+          mode=''${1:-}
+          if [ -z "$mode" ]; then
+            if kscreen-doctor -o | sed 's/\x1b\[[0-9;]*m//g' | grep -A1 "Output: .* $big " | grep -q disabled; then
+              mode=big
+            else
+              mode=small
+            fi
+          fi
+
+          case "$mode" in
+            small)
+              kscreen-doctor "output.$small.enable" "output.$small.priority.1" "output.$small.position.0,0" "output.$big.disable"
+              start_deskflow
+              ;;
+            big)
+              kscreen-doctor "output.$big.enable" "output.$big.priority.1" "output.$big.position.0,0" "output.$small.disable"
+              stop_deskflow
+              ;;
+            both)
+              kscreen-doctor "output.$big.enable" "output.$small.enable" "output.$big.priority.1" "output.$small.priority.2" \
+                "output.$big.position.0,0" "output.$small.position.3072,828"
+              ;;
+            *)
+              echo "usage: screen-mode [small|big|both]" >&2
+              exit 1
+              ;;
+          esac
+        '';
+      })
       # python3
       # python311Packages.tkinter
       gimp
