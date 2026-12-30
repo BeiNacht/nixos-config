@@ -7,12 +7,19 @@
   vhosts = import ../nginx-vhosts.nix;
   dns-domain = "dns.szczepan.ski";
 in {
-  security.acme.certs.${dns-domain}.postRun = ''
-    cp fullchain.pem /var/lib/AdGuardHome/chain.pem \
-      && cp key.pem /var/lib/AdGuardHome/key.pem \
-      && chown adguardhome:adguardhome /var/lib/AdGuardHome/chain.pem \
-      && chown adguardhome:adguardhome /var/lib/AdGuardHome/key.pem
-  '';
+  # Hand the ACME cert to AdGuard via systemd credentials: the service runs with
+  # DynamicUser, so copying/chowning files into its state dir is unreliable
+  # (it failed with "permission denied" and DoT/DoH never came up).
+  security.acme.certs.${dns-domain}.reloadServices = ["adguardhome.service"];
+
+  systemd.services.adguardhome = {
+    wants = ["acme-${dns-domain}.service"];
+    after = ["acme-${dns-domain}.service"];
+    serviceConfig.LoadCredential = [
+      "chain.pem:/var/lib/acme/${dns-domain}/fullchain.pem"
+      "key.pem:/var/lib/acme/${dns-domain}/key.pem"
+    ];
+  };
 
   services = {
     nginx = {
@@ -34,9 +41,8 @@ in {
     adguardhome = {
       enable = true;
       mutableSettings = true;
-      host = "127.0.0.1";
-      port = 3002;
       settings = {
+        http.address = "127.0.0.1:3002";
         users = [
           {
             name = "alex";
@@ -44,7 +50,7 @@ in {
           }
         ];
         dns = {
-          bind_hots = [
+          bind_hosts = [
             "0.0.0.0"
           ];
           port = 53;
@@ -80,8 +86,8 @@ in {
           port_https = 3004;
           certificate_chain = "";
           private_key = "";
-          certificate_path = "/var/lib/AdGuardHome/chain.pem";
-          private_key_path = "/var/lib/AdGuardHome/key.pem";
+          certificate_path = "/run/credentials/adguardhome.service/chain.pem";
+          private_key_path = "/run/credentials/adguardhome.service/key.pem";
         };
         querylog = {
           enabled = true;
