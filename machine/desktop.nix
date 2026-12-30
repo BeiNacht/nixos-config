@@ -147,6 +147,19 @@ in {
       }
     ];
     services = {
+      # Ethernet only by default: switch the WiFi radio off whenever
+      # NetworkManager starts. It can still be enabled by hand (Plasma applet
+      # or `nmcli radio wifi on`) until the next boot.
+      wifi-off = {
+        description = "Disable WiFi radio by default";
+        after = ["NetworkManager.service"];
+        requires = ["NetworkManager.service"];
+        wantedBy = ["NetworkManager.service"];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.networkmanager}/bin/nmcli radio wifi off";
+        };
+      };
       monitor = {
         description = "AMDGPU Control Daemon";
         wantedBy = ["multi-user.target"];
