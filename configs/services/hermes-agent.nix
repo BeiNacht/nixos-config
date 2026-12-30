@@ -25,8 +25,11 @@
     addToSystemPackages = true;
     environmentFiles = [config.sops.secrets.hermes-env.path];
     settings.model = {
-      provider = "nous"; # Nous Portal OAuth: run `hermes auth add nous` once
-      default = "anthropic/claude-sonnet-4.6";
+      # Claude subscription via OAuth: run `hermes auth add anthropic --type oauth`
+      # once as alex on vps-arm (or put ANTHROPIC_TOKEN from `claude setup-token`
+      # into the hermes-env sops secret).
+      provider = "anthropic";
+      default = "claude-sonnet-4-6";
     };
   };
 
