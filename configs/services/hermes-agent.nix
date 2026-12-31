@@ -25,14 +25,15 @@
     addToSystemPackages = true;
     environmentFiles = [config.sops.secrets.hermes-env.path];
     settings.model = {
-      # Claude subscription via OAuth: run `hermes auth add anthropic --type oauth`
-      # once as alex on vps-arm (or put ANTHROPIC_TOKEN from `claude setup-token`
-      # into the hermes-env sops secret).
-      provider = "anthropic";
-      default = "claude-sonnet-4-6";
+      # Needs OPENROUTER_API_KEY=... in the hermes-env sops secret.
+      # List usable free models with scripts/openrouter-free-models.py.
+      provider = "openrouter";
+      default = "z-ai/glm-5.3:free";
     };
   };
 
-  # Let alex use the CLI against the service's state dir (2770, group hermes).
-  users.users.alex.extraGroups = [config.services.hermes-agent.group];
+  # Don't add alex to the hermes group. The module keeps HERMES_HOME at 2770,
+  # and the gateway refuses a group-writable home unless the group is private
+  # to the hermes user (unsafe_control_permissions). Use the CLI as the service
+  # user instead: `sudo -u hermes hermes chat`.
 }

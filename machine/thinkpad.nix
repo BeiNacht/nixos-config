@@ -10,6 +10,7 @@ in {
   imports = [
     ./thinkpad/hardware-configuration.nix
     ../configs/backup-disks.nix
+    ../configs/bbs-agent.nix
     # ../../configs/borg.nix
     ../configs/common-linux.nix
     ../configs/develop.nix

@@ -82,6 +82,8 @@
     brews = [
       "asitop"
       "borgbackup"
+      # BBS agent (installed with the server's /get-agent script, see README).
+      "python"
       # "hermes-agent"
       # "hf"
       # "llama.cpp"
@@ -98,7 +100,6 @@
       # "youssofal/mtplx/mtplx"
     ];
     casks = [
-      "alt-tab"
       "android-file-transfer"
       "appcleaner"
       "betterdisplay"
@@ -124,9 +125,7 @@
       "iterm2"
       "keepassxc"
       "keepingyouawake"
-      # "lm-studio"
       # "lulu"
-      "macfuse"
       "macpacker"
       # "open-tap/casks/tomatobar"
       # "microsoft-auto-update"
@@ -134,9 +133,6 @@
       # "monero-wallet"
       "moonlight"
       "nextcloud"
-      # "pcsx2"
-      "rectangle"
-      # "rustdesk"
       "signal"
       "sol"
       # "sozercan/repo/kaset"

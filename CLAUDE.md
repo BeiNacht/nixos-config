@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A personal Nix flake that defines NixOS configurations for multiple physical/virtual machines and nix-darwin configurations for macOS machines, all sharing a common set of modules and a single home-manager profile. Configuration is deployed by running `nixos-rebuild`/`darwin-rebuild` directly on each target host against this flake — there is no CI/build server.
+A personal Nix flake that defines NixOS configurations for multiple physical/virtual machines and nix-darwin configurations for macOS machines, all sharing a common set of modules and a single home-manager profile. Configuration is deployed by running `nh` directly on each target host against this flake — there is no CI/build server.
 
 ## Commands
 
@@ -12,13 +12,15 @@ A personal Nix flake that defines NixOS configurations for multiple physical/vir
 # Update all flake inputs (writes flake.lock)
 nix flake update
 
+# Deploy with nh, never nixos-rebuild/darwin-rebuild directly (the user runs
+# nh; give deploy instructions in nh form). nh asks for sudo itself.
 # Apply the configuration on the current host (run locally on that machine)
-sudo nixos-rebuild switch --flake .
+nh os switch .
 # or explicitly select a host defined in flake.nix
-sudo nixos-rebuild switch --flake .#desktop
+nh os switch . -H desktop
 
 # macOS hosts (MacBook, MacBookProM1)
-darwin-rebuild switch --flake .#MacBook
+nh darwin switch . -H MacBook
 
 # Build without switching (useful to check a config evaluates/builds).
 # Use --no-link so no ./result symlink is left in the repo.
@@ -36,7 +38,7 @@ sudo nix-env -p /nix/var/nix/profiles/system --list-generations
 sops secrets/secrets-<host>.yaml
 ```
 
-Commits in this repo are conventionally made with `scripts/commit.sh`, which produces messages of the form `<hostname>-<date>-<time>` (e.g. `desktop-2026-08-23-11-13-42`) — see recent `git log` for the pattern. There are no automated tests or lint CI in this repo; correctness is checked by `nixos-rebuild build`/`switch` evaluating and activating successfully.
+Commits in this repo are conventionally made with `scripts/commit.sh`, which produces messages of the form `<hostname>-<date>-<time>` (e.g. `desktop-2026-08-23-11-13-42`) — see recent `git log` for the pattern. There are no automated tests or lint CI in this repo; correctness is checked by `nh os build`/`switch` evaluating and activating successfully.
 
 ## Architecture
 
