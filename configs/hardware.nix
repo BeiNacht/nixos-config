@@ -4,6 +4,9 @@
     sane.enable = true;
   };
 
+  # Access to local scanners (SANE).
+  users.extraGroups.scanner.members = ["alex"];
+
   # optional for pipewire
   security.rtkit.enable = true;
   services = {

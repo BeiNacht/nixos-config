@@ -19,6 +19,10 @@ build server: each host rebuilds itself from this repo.
 | `nixos-virtualbox` | x86_64 | VirtualBox VM | `machine/nixos-virtualbox/` |
 | `MacBook`, `MacbookProM1` | aarch64-darwin | nix-darwin, both use the same file | `machine/macbook.nix` |
 
+Devices that aren't managed by Nix are documented under `devices/`:
+`devices/glinet-x3000/` is the GL.iNet router (DoH DNS setup, package list and
+`sysupgrade` backup encrypted by sops for the `alex` key only).
+
 ## Layout
 
 ```

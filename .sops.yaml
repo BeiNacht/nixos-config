@@ -10,6 +10,7 @@ keys:
     - &thinkpad age1dmkhlzvxemlufsydaed7vajm4cdpjwmqj3pmpvlljkjzlck8t4rswwph4j
     - &homeserver age1kq7qemasg43al3wr28j5za4j9q4h53qwfnmgdcqydrf0vvu9fs2scv5jqk
     - &nixos-vm-fusion age158dtqchstg2h3austpp9g7kzap63a82fgx6k8lufdgr6tddhls4qezn6kw
+    - &raspberrypi age1qj48esrnlhuk5t5h547520eg8rznppncujaj0pk3yfz62kjqvpesaqx52g
 creation_rules:
   - path_regex: secrets.yaml$
     key_groups:
@@ -23,6 +24,7 @@ creation_rules:
       - *thinkpad
       - *homeserver
       - *nixos-vm-fusion
+      - *raspberrypi
   - path_regex: secrets-desktop.yaml$
     key_groups:
     - age:
@@ -53,3 +55,7 @@ creation_rules:
     - age:
       - *alex
       - *thinkpad
+  - path_regex: ^devices/[^/]+/secret/
+    key_groups:
+    - age:
+      - *alex

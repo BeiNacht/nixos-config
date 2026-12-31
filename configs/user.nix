@@ -15,14 +15,7 @@ in {
       uid = 1000;
       hashedPasswordFile = config.sops.secrets.hashedPassword.path;
       extraGroups = [
-        "adbusers"
-        "davfs2"
-        "locatedb"
-        "lp"
         "networkmanager"
-        "nginx"
-        "scanner"
-        "tailscale"
         "wheel"
       ];
       openssh.authorizedKeys.keys = sshKeys.personal;

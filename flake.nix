@@ -7,6 +7,15 @@
     nixpkgs-master.url = "github:nixos/nixpkgs/master";
 
     nixos-hardware.url = "github:nixos/nixos-hardware/master";
+
+    # Raspberry Pi vendor kernel, firmware and the /boot/firmware boot loader
+    # (used by the raspberrypi host, a Pi Zero 2 W). Deliberately does NOT
+    # follow nixpkgs-unstable: the raspberrypi host takes its kernel and
+    # firmware from this flake's own package set (built on its pinned
+    # nixpkgs), which is what its binary cache holds, so the kernel is
+    # downloaded instead of compiled after every nixpkgs update.
+    nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/main";
+
     impermanence.url = "github:nix-community/impermanence";
 
     sops-nix = {
@@ -177,6 +186,13 @@
         hostModules = [
           nixos-hardware.nixosModules.common-cpu-intel
           ./machine/homeserver.nix
+        ];
+      };
+
+      raspberrypi = mkNixosHost {
+        system = "aarch64-linux";
+        hostModules = [
+          ./machine/raspberrypi.nix
         ];
       };
 
