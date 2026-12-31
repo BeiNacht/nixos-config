@@ -54,6 +54,8 @@ in {
             "0.0.0.0"
           ];
           port = 53;
+          # Don't serve /etc/hosts entries (e.g. nextcloud -> 127.0.0.1) to DNS clients.
+          hostsfile_enabled = false;
           upstream_dns = [
             "https://dns.quad9.net/dns-query"
             "sdns://AgcAAAAAAAAADTk0LjE0MC4xNC4xNDAgmjo09yfeubylEAPZzpw5-PJ92cUkKQHCurGkTmNaAhkNOTQuMTQwLjE0LjE0MAovZG5zLXF1ZXJ5"
