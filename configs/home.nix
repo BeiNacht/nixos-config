@@ -20,8 +20,6 @@
       # ".cache/nix-index/files".source =
       #   inputs.nix-index-database.legacyPackages.${pkgs.system}.database;
     };
-
-    packages = with pkgs; [ueberzugpp];
   };
 
   programs = {
@@ -91,7 +89,10 @@
           name = "BeiNacht";
           email = "git@beinacht.org";
         };
-        core = {autocrlf = false;};
+        core = {
+          autocrlf = false;
+          ignorecase = false;
+        };
         color = {ui = "auto";};
         push = {default = "current";};
         pull = {rebase = true;};

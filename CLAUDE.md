@@ -6,6 +6,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A personal Nix flake that defines NixOS configurations for multiple physical/virtual machines and nix-darwin configurations for macOS machines, all sharing a common set of modules and a single home-manager profile. Configuration is deployed by running `nh` directly on each target host against this flake — there is no CI/build server.
 
+## Temporary changes
+
+The "Temporary workarounds" section of `README.md` lists every temporary workaround (pinned inputs, overlays
+that patch around upstream breakage, disabled vhosts, and so on), each with
+what would let it be removed.
+
+- **At the start of every session**, before any other work, ask the user
+  whether you should check the entries in the README's "Temporary workarounds" section to see if any can be
+  removed now. If they say yes: for each entry, test whether the workaround
+  is still needed (for example, build the affected package without it, or
+  check whether the upstream version has landed in the locked nixpkgs), then
+  report which ones can go and remove them only after the user confirms.
+- Whenever you add a temporary workaround, mark it with a `TEMPORARY` comment
+  in the code and add a row to that README table (date, location, reason, removal
+  condition). When you remove one, delete its row.
+
 ## Commands
 
 ```sh

@@ -8,6 +8,36 @@
 }: {
   nixpkgs.hostPlatform = "aarch64-darwin";
 
+  # TEMPORARY: gitstatus' bundled libgit2 fork (romkatv_libgit2, pulled in by
+  # zsh-powerlevel10k) fails to build with current clang, which makes
+  # -Wincompatible-pointer-types an error (src/config_file.c __atomic_store).
+  # Downgrade it to a warning for that one derivation. Remove once fixed
+  # upstream in nixpkgs.
+  nixpkgs.overlays = [
+    (final: prev: {
+      gitstatus = prev.gitstatus.override {
+        callPackage = fn: args:
+          final.callPackage fn (args
+            // {
+              libgit2 = prev.libgit2.overrideAttrs (old: {
+                env =
+                  (old.env or {})
+                  // {
+                    NIX_CFLAGS_COMPILE = toString [
+                      (old.env.NIX_CFLAGS_COMPILE or "")
+                      "-Wno-error=incompatible-pointer-types"
+                    ];
+                  };
+              });
+            });
+      };
+
+      # TEMPORARY: geos 3.14.1's unit-geom-Envelope test fails on darwin
+      # (1/508), breaking harlequin via shapely -> psycopg. Skip its tests.
+      geos = prev.geos.overrideAttrs {doCheck = false;};
+    })
+  ];
+
   imports = [
     ../configs/common.nix
     ../configs/develop.nix

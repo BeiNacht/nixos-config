@@ -111,9 +111,16 @@ sudo nix-env -p /nix/var/nix/profiles/system --list-generations
 
 ## Temporary workarounds
 
-Remove these once upstream catches up:
+Workarounds to remove once upstream catches up (or the incident is over).
+Every entry has a matching `TEMPORARY` comment at the code location. When you
+add or remove a workaround, update this table too.
 
-- `nixpkgs-master` flake input: only used for Nextcloud's `php84` (8.4.27, PHP2Shell fix) in `configs/services/nextcloud.nix`.
-- `overlays/default.nix`: HandBrake is pinned to ffmpeg 8.1.2, because its patch set doesn't apply to 8.1.3.
-- `configs/sunshine-dedupe-repaired-clients.patch`: stops a re-paired Moonlight client from being locked out (HTTP 401).
-- `machine/vps-arm.nix`: the `homeassistant` vhost has been off since the 2026-10-22 PHP2Shell incident response.
+| Added | Where | What / why | Remove when |
+|---|---|---|---|
+| 2026-10 | `flake.nix` (`nixpkgs-master` input), `configs/services/nextcloud.nix` (`phpPackage`) | Nextcloud runs `php84` from nixpkgs master (8.4.27, PHP2Shell fix CVE-2026-109618/109619) | nixos-unstable has `php84` >= 8.4.27; then drop the input and `phpPackage` |
+| 2026-10-22 | `machine/vps-arm.nix` (`homeassistant.szczepan.ski` vhost) | Vhost commented out during the PHP2Shell incident response | Home Assistant is ready to be exposed publicly again |
+| 2026-10-26 | `overlays/default.nix` (`handbrake`) | HandBrake pinned to ffmpeg 8.1.2, because its patch A15 (pgssubdec) doesn't apply to 8.1.3 | nixpkgs' handbrake builds against the current `ffmpeg_8-full` |
+| 2026-10-11 | `configs/sunshine.nix` + `configs/sunshine-dedupe-repaired-clients.patch` | Stops a re-paired Moonlight client from being locked out (HTTP 401) | Fixed in upstream Sunshine |
+| 2027-01-02 | `machine/macbook.nix` (`gitstatus` overlay) | `romkatv_libgit2` (gitstatus → powerlevel10k) fails with current clang: `-Wincompatible-pointer-types` is an error in `src/config_file.c`. Downgraded to a warning | `nix build .#darwinConfigurations.MacBook.pkgs.gitstatus` succeeds without the overlay |
+| 2027-01-02 | `machine/macbook.nix` (`geos` overlay) | geos 3.14.1 `unit-geom-Envelope` test fails on darwin (breaks harlequin via shapely/psycopg). Tests disabled | geos builds with `doCheck` on darwin again |
+| 2027-01-01 | `configs/services/grafana.nix` (`provision.datasources.settings.deleteDatasources`) | One-time cleanup: deletes the old "Prometheus" datasource (random uid) so provisioning recreates it with `uid = "prometheus"` | After one successful Grafana start on vps-arm with the fixed uid |

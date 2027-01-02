@@ -55,7 +55,8 @@ in {
           apiVersion = 1;
           # One-time: the first deploy created "Prometheus" with a random uid; adding
           # uid = "prometheus" then makes provisioning fail ("data source not found").
-          # Delete it so it is recreated with the fixed uid. Remove after one good start.
+          # Delete it so it is recreated with the fixed uid.
+          # TEMPORARY: remove after one good start (see README "Temporary workarounds").
           deleteDatasources = [
             {
               name = "Prometheus";

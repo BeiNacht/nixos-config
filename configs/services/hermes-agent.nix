@@ -28,7 +28,7 @@
       # Needs OPENROUTER_API_KEY=... in the hermes-env sops secret.
       # List usable free models with scripts/openrouter-free-models.py.
       provider = "openrouter";
-      default = "z-ai/glm-5.3:free";
+      default = "google/gemma-4-31b-it:free";
     };
   };
 

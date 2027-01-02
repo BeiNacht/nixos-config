@@ -9,7 +9,7 @@
   # client via the web UI at https://localhost:47990.
   services.sunshine = {
     enable = true;
-    # Sunshine 2026.914 rejects (HTTP 401) a client whose certificate matches
+    # TEMPORARY: Sunshine 2026.914 rejects (HTTP 401) a client whose certificate matches
     # more than one paired record, yet re-pairing appends a duplicate record,
     # so one re-pair locks the client out for good. Replace instead of append.
     package = pkgs.sunshine.overrideAttrs (old: {

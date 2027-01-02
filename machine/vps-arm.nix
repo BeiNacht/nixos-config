@@ -45,12 +45,6 @@ in {
   sops = {
     defaultSopsFile = ../secrets/secrets-vps-arm.yaml;
     secrets = {
-      goaccess-htpasswd = {
-        owner = config.services.nginx.user;
-        group = config.services.nginx.group;
-        mode = "0440";
-      };
-
       frigate-htpasswd = {
         owner = config.services.nginx.user;
         group = config.services.nginx.group;
